@@ -1,0 +1,11 @@
+{
+  "name": "anthropic-core-skills",
+  "displayName": "Anthropic Core Skills",
+  "description": "Official Anthropic skills for high-fidelity Office/PDF document processing (docx, xlsx, pptx, pdf), distinctive frontend design, and skill authoring.",
+  "repository": "https://github.com/anthropics/skills",
+  "suggestedPrompts": [
+    "Create a formatted Word report or PowerPoint deck from these notes",
+    "Audit and recalculate formulas in this Excel spreadsheet",
+    "Design a distinctive frontend landing page without generic AI styling"
+  ]
+}

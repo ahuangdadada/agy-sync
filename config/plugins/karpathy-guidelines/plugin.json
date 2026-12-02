@@ -1,0 +1,11 @@
+{
+  "name": "karpathy-guidelines",
+  "displayName": "Karpathy Guidelines",
+  "description": "Behavioral coding guidelines to avoid overcomplication, enforce surgical edits, surface assumptions, and verify success criteria.",
+  "repository": "https://github.com/multica-ai/andrej-karpathy-skills",
+  "suggestedPrompts": [
+    "Review my planned changes and flag any hidden assumptions before coding",
+    "Simplify this implementation to remove unnecessary abstractions",
+    "Make a surgical fix for this bug and define clear verification criteria"
+  ]
+}
