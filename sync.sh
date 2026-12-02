@@ -70,11 +70,16 @@ sync_file_from_repo() {
   fi
 }
 
+dir_has_content() {
+  local dir="$1"
+  [[ -d "$dir" ]] && [[ -n "$(find "$dir" -mindepth 1 ! -name '.gitkeep' -print -quit 2>/dev/null)" ]]
+}
+
 sync_dir_from_repo() {
   local src="$1"
   local dst="$2"
   local label="$3"
-  if [[ -d "$src" ]] && find "$src" -mindepth 1 ! -name '.gitkeep' | grep -q .; then
+  if dir_has_content "$src"; then
     mkdir -p "$dst"
     rsync -a --delete --exclude '.DS_Store' --exclude '.gitkeep' "${src}/" "${dst}/"
     info "同步目录 (${label}): ${dst}"
@@ -123,11 +128,11 @@ collect_from_local() {
   sync_dir_to_repo  "${CONFIG_DIR}/plugins"   "${CONFIG_STORE}/plugins" "全局插件"
 
   # 兼容旧版 Antigravity IDE 目录（仅当本地存在时才收集）
-  if [[ -d "${LEGACY_DIR}/skills" ]] && find "${LEGACY_DIR}/skills" -mindepth 1 | grep -q .; then
+  if dir_has_content "${LEGACY_DIR}/skills"; then
     mkdir -p "${LEGACY_STORE}/skills"
     sync_dir_to_repo "${LEGACY_DIR}/skills" "${LEGACY_STORE}/skills" "旧版全局技能"
   fi
-  if [[ -d "${LEGACY_DIR}/global_workflows" ]] && find "${LEGACY_DIR}/global_workflows" -mindepth 1 | grep -q .; then
+  if dir_has_content "${LEGACY_DIR}/global_workflows"; then
     mkdir -p "${LEGACY_STORE}/global_workflows"
     sync_dir_to_repo "${LEGACY_DIR}/global_workflows" "${LEGACY_STORE}/global_workflows" "旧版全局工作流"
   fi
@@ -187,23 +192,23 @@ cmd_status() {
       found=1
     fi
   done
-  if [[ -d "${CONFIG_DIR}/rules" ]] && find "${CONFIG_DIR}/rules" -mindepth 1 | grep -q .; then
+  if dir_has_content "${CONFIG_DIR}/rules"; then
     find "${CONFIG_DIR}/rules" -maxdepth 2 -type f | sed 's/^/  [规则] /'
     found=1
   fi
-  if [[ -d "${CONFIG_DIR}/skills" ]] && find "${CONFIG_DIR}/skills" -mindepth 1 | grep -q .; then
+  if dir_has_content "${CONFIG_DIR}/skills"; then
     find "${CONFIG_DIR}/skills" -maxdepth 2 -name 'SKILL.md' | sed 's/^/  [技能] /'
     found=1
   fi
-  if [[ -d "${CONFIG_DIR}/plugins" ]] && find "${CONFIG_DIR}/plugins" -mindepth 1 | grep -q .; then
+  if dir_has_content "${CONFIG_DIR}/plugins"; then
     find "${CONFIG_DIR}/plugins" -maxdepth 1 -mindepth 1 -type d | sed 's/^/  [插件] /'
     found=1
   fi
-  if [[ -d "${LEGACY_DIR}/skills" ]] && find "${LEGACY_DIR}/skills" -mindepth 1 | grep -q .; then
+  if dir_has_content "${LEGACY_DIR}/skills"; then
     find "${LEGACY_DIR}/skills" -maxdepth 2 -name 'SKILL.md' | sed 's/^/  [旧版技能] /'
     found=1
   fi
-  if [[ -d "${LEGACY_DIR}/global_workflows" ]] && find "${LEGACY_DIR}/global_workflows" -mindepth 1 | grep -q .; then
+  if dir_has_content "${LEGACY_DIR}/global_workflows"; then
     find "${LEGACY_DIR}/global_workflows" -maxdepth 2 -type f | sed 's/^/  [旧版工作流] /'
     found=1
   fi
