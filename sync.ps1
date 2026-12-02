@@ -22,8 +22,32 @@ function Write-Info($msg) { Write-Host "[INFO] $msg" -ForegroundColor Cyan }
 function Write-Ok($msg)   { Write-Host "[OK]   $msg" -ForegroundColor Green }
 function Write-Warn($msg) { Write-Host "[WARN] $msg" -ForegroundColor Yellow }
 
+function Invoke-Git {
+    param(
+        [string[]]$GitArgs,
+        [switch]$Quiet,
+        [switch]$AllowFailure
+    )
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        if ($Quiet) {
+            & git @GitArgs 2>&1 | Out-Null
+        } else {
+            & git @GitArgs 2>&1 | ForEach-Object { Write-Host "$_" }
+        }
+        $code = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $prev
+    }
+    if (-not $AllowFailure -and $code -ne 0) {
+        throw "git $($GitArgs -join ' ') 执行失败 (退出码: $code)"
+    }
+    return $code
+}
+
 function Ensure-Dirs {
-    New-Item -ItemType Directory -Force -Path $RootStore, (Join-Path $ConfigStore "rules"), (Join-Path $ConfigStore "skills") | Out-Null
+    New-Item -ItemType Directory -Force -Path $RootStore, (Join-Path $ConfigStore "rules"), (Join-Path $ConfigStore "skills"), (Join-Path $ConfigStore "plugins") | Out-Null
 }
 
 function Sync-File($src, $dst, $removeIfMissing) {
@@ -61,7 +85,8 @@ function Backup-Local {
         (Join-Path $ConfigDir "GEMINI.md"),
         (Join-Path $ConfigDir "AGENTS.md"),
         (Join-Path $ConfigDir "rules"),
-        (Join-Path $ConfigDir "skills")
+        (Join-Path $ConfigDir "skills"),
+        (Join-Path $ConfigDir "plugins")
     )
     $exists = $targets | Where-Object { Test-Path -LiteralPath $_ }
     if ($exists.Count -eq 0) { return }
@@ -73,11 +98,11 @@ function Backup-Local {
         $p2 = Join-Path $ConfigDir $f
         if (Test-Path -LiteralPath $p2) { Copy-Item $p2 (Join-Path $backupDir "config\$f") -Force }
     }
-    foreach ($d in @("rules", "skills")) {
+    foreach ($d in @("rules", "skills", "plugins")) {
         $dp = Join-Path $ConfigDir $d
         if (Test-Path -LiteralPath $dp) { Copy-Item $dp (Join-Path $backupDir "config\$d") -Recurse -Force }
     }
-    Write-Ok "已自动备份当前本地规则和技能到: $backupDir"
+    Write-Ok "已自动备份当前本地规则、技能和插件到: $backupDir"
 }
 
 function Collect-FromLocal {
@@ -86,8 +111,9 @@ function Collect-FromLocal {
     Sync-File (Join-Path $GeminiDir "AGENTS.md") (Join-Path $RootStore "AGENTS.md") $true
     Sync-File (Join-Path $ConfigDir "GEMINI.md") (Join-Path $ConfigStore "GEMINI.md") $true
     Sync-File (Join-Path $ConfigDir "AGENTS.md") (Join-Path $ConfigStore "AGENTS.md") $true
-    Sync-Dir  (Join-Path $ConfigDir "rules")     (Join-Path $ConfigStore "rules")  "全局规则"
-    Sync-Dir  (Join-Path $ConfigDir "skills")    (Join-Path $ConfigStore "skills") "全局技能"
+    Sync-Dir  (Join-Path $ConfigDir "rules")     (Join-Path $ConfigStore "rules")   "全局规则"
+    Sync-Dir  (Join-Path $ConfigDir "skills")    (Join-Path $ConfigStore "skills")  "全局技能"
+    Sync-Dir  (Join-Path $ConfigDir "plugins")   (Join-Path $ConfigStore "plugins") "全局插件"
 
     if (Test-Path -LiteralPath (Join-Path $LegacyDir "skills")) {
         Sync-Dir (Join-Path $LegacyDir "skills") (Join-Path $LegacyStore "skills") "旧版全局技能"
@@ -103,8 +129,9 @@ function Apply-ToLocal {
     Sync-File (Join-Path $RootStore "AGENTS.md")   (Join-Path $GeminiDir "AGENTS.md") $false
     Sync-File (Join-Path $ConfigStore "GEMINI.md") (Join-Path $ConfigDir "GEMINI.md") $false
     Sync-File (Join-Path $ConfigStore "AGENTS.md") (Join-Path $ConfigDir "AGENTS.md") $false
-    Sync-Dir  (Join-Path $ConfigStore "rules")     (Join-Path $ConfigDir "rules")  "全局规则"
-    Sync-Dir  (Join-Path $ConfigStore "skills")    (Join-Path $ConfigDir "skills") "全局技能"
+    Sync-Dir  (Join-Path $ConfigStore "rules")     (Join-Path $ConfigDir "rules")   "全局规则"
+    Sync-Dir  (Join-Path $ConfigStore "skills")    (Join-Path $ConfigDir "skills")  "全局技能"
+    Sync-Dir  (Join-Path $ConfigStore "plugins")   (Join-Path $ConfigDir "plugins") "全局插件"
 
     if (Test-Path -LiteralPath (Join-Path $LegacyStore "skills")) {
         Sync-Dir (Join-Path $LegacyStore "skills") (Join-Path $LegacyDir "skills") "旧版全局技能"
@@ -123,20 +150,18 @@ try {
             }
             $url = $Rest[0]
             if (-not (Test-Path -LiteralPath (Join-Path $RepoDir ".git"))) {
-                git init -b main
+                Invoke-Git -GitArgs @("init", "-b", "main") | Out-Null
             }
-            git rev-parse --verify HEAD 2>$null | Out-Null
-            if ($LASTEXITCODE -ne 0) {
-                git add -A
-                git commit -m "init: Antigravity rules & skills sync toolkit"
+            if ((Invoke-Git -GitArgs @("rev-parse", "--verify", "HEAD") -Quiet -AllowFailure) -ne 0) {
+                Invoke-Git -GitArgs @("add", "-A") | Out-Null
+                Invoke-Git -GitArgs @("commit", "-m", "init: Antigravity rules & skills sync toolkit") | Out-Null
             }
-            git remote get-url origin 2>$null | Out-Null
-            if ($LASTEXITCODE -eq 0) {
-                git remote set-url origin $url
+            if ((Invoke-Git -GitArgs @("remote", "get-url", "origin") -Quiet -AllowFailure) -eq 0) {
+                Invoke-Git -GitArgs @("remote", "set-url", "origin", $url) | Out-Null
             } else {
-                git remote add origin $url
+                Invoke-Git -GitArgs @("remote", "add", "origin", $url) | Out-Null
             }
-            git push -u origin main
+            Invoke-Git -GitArgs @("push", "-u", "origin", "main") | Out-Null
             Write-Ok "已绑定远程仓库并推送完成: $url"
         }
         "status" {
@@ -151,36 +176,40 @@ try {
             if (Test-Path -LiteralPath (Join-Path $ConfigDir "skills")) {
                 Get-ChildItem (Join-Path $ConfigDir "skills") -Filter "SKILL.md" -Recurse | ForEach-Object { Write-Host "  [技能] $($_.FullName)"; $found = $true }
             }
+            if (Test-Path -LiteralPath (Join-Path $ConfigDir "plugins")) {
+                Get-ChildItem (Join-Path $ConfigDir "plugins") -Directory | ForEach-Object { Write-Host "  [插件] $($_.FullName)"; $found = $true }
+            }
             if (-not $found) { Write-Host "  (当前本机暂无自定义全局规则或技能)" }
             Write-Host ""
             Write-Info "=== 同步仓库 Git 状态 ==="
-            git status --short
+            Invoke-Git -GitArgs @("status", "--short") | Out-Null
         }
         "push" {
-            $msg = if ($Rest) { ($Rest -join " ") } else { "sync rules & skills from $env:COMPUTERNAME ($(Get-Date -Format 'yyyy-MM-dd HH:mm'))" }
-            git remote get-url origin 2>$null | Out-Null
-            $hasRemote = ($LASTEXITCODE -eq 0)
+            $msg = if ($Rest) { ($Rest -join " ") } else { "sync rules, skills & plugins from $env:COMPUTERNAME ($(Get-Date -Format 'yyyy-MM-dd HH:mm'))" }
+            $hasRemote = ((Invoke-Git -GitArgs @("remote", "get-url", "origin") -Quiet -AllowFailure) -eq 0)
             if ($hasRemote) {
-                git pull --rebase origin main 2>$null | Out-Null
+                $pullCode = Invoke-Git -GitArgs @("pull", "--rebase", "origin", "main") -Quiet -AllowFailure
+                if ($pullCode -ne 0) {
+                    Write-Warn "拉取远程更新跳过或暂无远程分支，继续收集并推送"
+                }
             }
             Collect-FromLocal
-            git add -A
-            git diff --cached --quiet
-            if ($LASTEXITCODE -eq 0) {
-                Write-Ok "本地规则和技能没有新变化，无需提交。"
+            Invoke-Git -GitArgs @("add", "-A") | Out-Null
+            if ((Invoke-Git -GitArgs @("diff", "--cached", "--quiet") -Quiet -AllowFailure) -eq 0) {
+                Write-Ok "本地规则、技能和插件没有新变化，无需提交。"
                 break
             }
-            git status --short
-            git commit -m $msg
+            Invoke-Git -GitArgs @("status", "--short") | Out-Null
+            Invoke-Git -GitArgs @("commit", "-m", $msg) | Out-Null
             if ($hasRemote) {
-                git push -u origin main
+                Invoke-Git -GitArgs @("push", "-u", "origin", "main") | Out-Null
                 Write-Ok "已成功推送到远程仓库！"
             } else {
                 Write-Warn "已提交到本地，尚未绑定远程仓库。请运行: .\sync.ps1 init <私有Git仓库URL>"
             }
         }
         "pull" {
-            git pull --rebase origin main
+            Invoke-Git -GitArgs @("pull", "--rebase", "origin", "main") | Out-Null
             Backup-Local
             Apply-ToLocal
             Write-Ok "同步完成！重启或新开对话即可生效。"

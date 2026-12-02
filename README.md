@@ -10,6 +10,7 @@
 | `config/GEMINI.md`, `config/AGENTS.md` | `~/.gemini/config/{GEMINI.md,AGENTS.md}` | 全局配置目录规则文件 |
 | `config/rules/` | `~/.gemini/config/rules/` | 全局模块化规则（`*.md`） |
 | `config/skills/` | `~/.gemini/config/skills/` | 全局技能（`<name>/SKILL.md`） |
+| `config/plugins/` | `~/.gemini/config/plugins/` | 全局已安装插件（含插件内技能与配置） |
 | `legacy/`（按需） | `~/.gemini/antigravity/{skills,global_workflows}/` | 兼容旧版 IDE 路径 |
 
 ## 首次配置流程

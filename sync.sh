@@ -9,6 +9,7 @@ set -euo pipefail
 #   - ~/.gemini/config/AGENTS.md
 #   - ~/.gemini/config/rules/
 #   - ~/.gemini/config/skills/
+#   - ~/.gemini/config/plugins/
 #   - (兼容旧版 IDE) ~/.gemini/antigravity/skills/
 #   - (兼容旧版 IDE) ~/.gemini/antigravity/global_workflows/
 
@@ -27,7 +28,7 @@ warn()  { printf "\033[1;33m[WARN]\033[0m %s\n" "$*"; }
 err()   { printf "\033[1;31m[ERR]\033[0m %s\n" "$*" >&2; }
 
 ensure_dirs() {
-  mkdir -p "${ROOT_STORE}" "${CONFIG_STORE}/rules" "${CONFIG_STORE}/skills"
+  mkdir -p "${ROOT_STORE}" "${CONFIG_STORE}/rules" "${CONFIG_STORE}/skills" "${CONFIG_STORE}/plugins"
 }
 
 sync_file_to_repo() {
@@ -89,7 +90,7 @@ backup_local() {
            "${CONFIG_DIR}/GEMINI.md" "${CONFIG_DIR}/AGENTS.md"; do
     [[ -f "$f" ]] && has_files=1
   done
-  for d in "${CONFIG_DIR}/rules" "${CONFIG_DIR}/skills" \
+  for d in "${CONFIG_DIR}/rules" "${CONFIG_DIR}/skills" "${CONFIG_DIR}/plugins" \
            "${LEGACY_DIR}/skills" "${LEGACY_DIR}/global_workflows"; do
     [[ -d "$d" ]] && has_files=1
   done
@@ -105,9 +106,10 @@ backup_local() {
   [[ -f "${CONFIG_DIR}/AGENTS.md" ]] && cp -p "${CONFIG_DIR}/AGENTS.md" "${backup_dir}/config/"
   [[ -d "${CONFIG_DIR}/rules" ]] && cp -R "${CONFIG_DIR}/rules" "${backup_dir}/config/"
   [[ -d "${CONFIG_DIR}/skills" ]] && cp -R "${CONFIG_DIR}/skills" "${backup_dir}/config/"
+  [[ -d "${CONFIG_DIR}/plugins" ]] && cp -R "${CONFIG_DIR}/plugins" "${backup_dir}/config/"
   [[ -d "${LEGACY_DIR}/skills" ]] && cp -R "${LEGACY_DIR}/skills" "${backup_dir}/legacy/"
   [[ -d "${LEGACY_DIR}/global_workflows" ]] && cp -R "${LEGACY_DIR}/global_workflows" "${backup_dir}/legacy/"
-  ok "已自动备份当前本地规则和技能到: ${backup_dir}"
+  ok "已自动备份当前本地规则、技能和插件到: ${backup_dir}"
 }
 
 collect_from_local() {
@@ -116,8 +118,9 @@ collect_from_local() {
   sync_file_to_repo "${GEMINI_DIR}/AGENTS.md" "${ROOT_STORE}/AGENTS.md"
   sync_file_to_repo "${CONFIG_DIR}/GEMINI.md" "${CONFIG_STORE}/GEMINI.md"
   sync_file_to_repo "${CONFIG_DIR}/AGENTS.md" "${CONFIG_STORE}/AGENTS.md"
-  sync_dir_to_repo  "${CONFIG_DIR}/rules"     "${CONFIG_STORE}/rules"  "全局规则"
-  sync_dir_to_repo  "${CONFIG_DIR}/skills"    "${CONFIG_STORE}/skills" "全局技能"
+  sync_dir_to_repo  "${CONFIG_DIR}/rules"     "${CONFIG_STORE}/rules"   "全局规则"
+  sync_dir_to_repo  "${CONFIG_DIR}/skills"    "${CONFIG_STORE}/skills"  "全局技能"
+  sync_dir_to_repo  "${CONFIG_DIR}/plugins"   "${CONFIG_STORE}/plugins" "全局插件"
 
   # 兼容旧版 Antigravity IDE 目录（仅当本地存在时才收集）
   if [[ -d "${LEGACY_DIR}/skills" ]] && find "${LEGACY_DIR}/skills" -mindepth 1 | grep -q .; then
@@ -136,8 +139,9 @@ apply_to_local() {
   sync_file_from_repo "${ROOT_STORE}/AGENTS.md"   "${GEMINI_DIR}/AGENTS.md"
   sync_file_from_repo "${CONFIG_STORE}/GEMINI.md" "${CONFIG_DIR}/GEMINI.md"
   sync_file_from_repo "${CONFIG_STORE}/AGENTS.md" "${CONFIG_DIR}/AGENTS.md"
-  sync_dir_from_repo  "${CONFIG_STORE}/rules"     "${CONFIG_DIR}/rules"  "全局规则"
-  sync_dir_from_repo  "${CONFIG_STORE}/skills"    "${CONFIG_DIR}/skills" "全局技能"
+  sync_dir_from_repo  "${CONFIG_STORE}/rules"     "${CONFIG_DIR}/rules"   "全局规则"
+  sync_dir_from_repo  "${CONFIG_STORE}/skills"    "${CONFIG_DIR}/skills"  "全局技能"
+  sync_dir_from_repo  "${CONFIG_STORE}/plugins"   "${CONFIG_DIR}/plugins" "全局插件"
 
   if [[ -d "${LEGACY_STORE}/skills" ]]; then
     sync_dir_from_repo "${LEGACY_STORE}/skills" "${LEGACY_DIR}/skills" "旧版全局技能"
@@ -189,6 +193,10 @@ cmd_status() {
   fi
   if [[ -d "${CONFIG_DIR}/skills" ]] && find "${CONFIG_DIR}/skills" -mindepth 1 | grep -q .; then
     find "${CONFIG_DIR}/skills" -maxdepth 2 -name 'SKILL.md' | sed 's/^/  [技能] /'
+    found=1
+  fi
+  if [[ -d "${CONFIG_DIR}/plugins" ]] && find "${CONFIG_DIR}/plugins" -mindepth 1 | grep -q .; then
+    find "${CONFIG_DIR}/plugins" -maxdepth 1 -mindepth 1 -type d | sed 's/^/  [插件] /'
     found=1
   fi
   if [[ -d "${LEGACY_DIR}/skills" ]] && find "${LEGACY_DIR}/skills" -mindepth 1 | grep -q .; then
