@@ -1,0 +1,11 @@
+{
+  "name": "ecc-core",
+  "displayName": "ECC Core Skills",
+  "description": "Curated high-signal engineering skills from affaan-m/ECC: security review, search-first research, production readiness audit, Firecrawl-backed deep research, and ADRs.",
+  "repository": "https://github.com/affaan-m/ECC",
+  "suggestedPrompts": [
+    "Run a security review on these auth and API changes",
+    "Audit this repository for production readiness before launch",
+    "Run a deep research report on this topic using Firecrawl MCP"
+  ]
+}

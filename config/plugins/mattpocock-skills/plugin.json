@@ -1,0 +1,11 @@
+{
+  "name": "mattpocock-skills",
+  "displayName": "Matt Pocock Engineering Skills",
+  "description": "Curated practical engineering skills from mattpocock/skills: deep-module design, domain modeling, architecture review, primary-source research, prototyping, grilling, and agent doc authoring.",
+  "repository": "https://github.com/mattpocock/skills",
+  "suggestedPrompts": [
+    "Scan this codebase and propose deep-module architecture improvements",
+    "Grill me on this design plan to uncover hidden edge cases",
+    "Research this API against primary official sources and write a cited note"
+  ]
+}

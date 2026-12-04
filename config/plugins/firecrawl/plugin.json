@@ -1,0 +1,12 @@
+{
+  "name": "firecrawl",
+  "displayName": "Firecrawl Web & Docs",
+  "description": "Web search, clean Markdown page scraping, and document parsing via Firecrawl's official hosted Streamable HTTP MCP server (keyless ready, optional API key upgrade).",
+  "homepage": "https://docs.firecrawl.dev/mcp-server",
+  "repository": "https://github.com/firecrawl/firecrawl",
+  "suggestedPrompts": [
+    "Scrape this documentation page and summarize its API usage",
+    "Search developer docs and GitHub issues for this error message",
+    "Deep-read these three URLs and compare their technical approaches"
+  ]
+}
